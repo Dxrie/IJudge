@@ -9,7 +9,7 @@
             <p style="margin:8px 0 0 0; color:#A1A1AA; font-size:14px;">Pick a challenge and submit your solution.</p>
         </div>
         <div style="font-size:12px; color:#71717A; font-family:'JetBrains Mono',monospace;">
-            {{ $problems->count() }} {{ Str::plural('problem', $problems->count()) }}
+            {{ $problems->count() }} {{ Str::plural('problem', $problems->count()) }} &middot; C (GCC C11)
         </div>
     </div>
 
@@ -26,10 +26,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($problems as $problem)
+                    @forelse($problems as $index => $problem)
                         @php
                             $solved = in_array($problem->id, $solvedIds ?? []);
                             $attempted = in_array($problem->id, $attemptedIds ?? []);
+                            $code = \App\Models\Problem::letterCode($index);
                         @endphp
                         <tr>
                             <td style="text-align:center;">
@@ -42,8 +43,9 @@
                                 @endif
                             </td>
                             <td>
-                                <a href="{{ route('problems.show', $problem) }}" style="color:#F4F4F5; font-weight:500; font-size:14px; display:inline-block;">
-                                    {{ $problem->title }}
+                                <a href="{{ route('problems.show', $problem) }}" style="color:#F4F4F5; font-weight:500; font-size:14px; display:inline-flex; align-items:center; gap:8px;">
+                                    <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#FF8533; font-weight:600;">{{ $code }}</span>
+                                    <span>{{ $problem->title }}</span>
                                 </a>
                                 @if(auth()->user()->is_admin && !$problem->is_visible)
                                     <span style="margin-left:8px; font-size:10px; padding:2px 6px; border-radius:4px; background:#1A1A1E; color:#A1A1AA; border:1px solid #323238;">HIDDEN</span>

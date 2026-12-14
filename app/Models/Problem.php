@@ -70,4 +70,20 @@ class Problem extends Model
     {
         return ucfirst($this->difficulty);
     }
+
+    /**
+     * Convert a zero-based problem index into a DOMjudge letter code (A, B, ..., Z, AA).
+     */
+    public static function letterCode(int $index): string
+    {
+        $code = '';
+        $num = $index;
+
+        do {
+            $code = chr(65 + ($num % 26)).$code;
+            $num = intdiv($num, 26) - 1;
+        } while ($num >= 0);
+
+        return $code;
+    }
 }

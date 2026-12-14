@@ -19,10 +19,16 @@ class Submission extends Model
         'memory_kb',
         'output',
         'error_message',
+        'debug_results',
         'judged_at',
     ];
 
+    protected $hidden = [
+        'debug_results',
+    ];
+
     protected $casts = [
+        'debug_results' => 'array',
         'judged_at' => 'datetime',
     ];
 

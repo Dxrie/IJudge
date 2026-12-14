@@ -26,6 +26,9 @@
                         <th style="width:110px;">Language</th>
                         <th style="width:110px;">Runtime</th>
                         <th style="width:160px;">Submitted</th>
+                        @if(auth()->user()->is_admin)
+                            <th style="width:150px; text-align:right;">Actions</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -56,10 +59,22 @@
                             <td style="font-size:12px; color:#71717A;" title="{{ $submission->created_at->toDateTimeString() }}">
                                 {{ $submission->created_at->format('M j, Y H:i') }}
                             </td>
+                            @if(auth()->user()->is_admin)
+                                <td style="text-align:right;">
+                                    <div style="display:inline-flex; align-items:center; gap:6px;">
+                                        <a href="{{ route('submissions.show', $submission) }}" class="btn-secondary" style="padding:4px 9px; font-size:12px;">Debug</a>
+                                        <form method="POST" action="{{ route('admin.submissions.destroy', $submission) }}" style="margin:0;" onsubmit="return confirm('Delete submission #{{ $submission->id }}?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn-danger" style="padding:4px 9px; font-size:12px;">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ auth()->user()->is_admin ? 7 : 6 }}">
+                            <td colspan="{{ auth()->user()->is_admin ? 8 : 6 }}">
                                 <div class="empty-state">
                                     <div class="empty-title">No submissions yet</div>
                                     <div>Submit a solution from a problem page to see it here.</div>

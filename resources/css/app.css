@@ -4,6 +4,117 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+}
+
+/* Quill Rich-Text Editor — IJudge Dark Theme */
+.ql-toolbar.ql-snow {
+    background: #1A1A1E !important;
+    border: 1px solid #323238 !important;
+    border-radius: 4px 4px 0 0 !important;
+    padding: 8px 10px !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+.ql-container.ql-snow {
+    background: #0E0E10 !important;
+    border: 1px solid #323238 !important;
+    border-top: none !important;
+    border-radius: 0 0 4px 4px !important;
+    color: #E4E4E7 !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 14px !important;
+    min-height: 300px;
+}
+
+.ql-editor {
+    min-height: 300px;
+    padding: 14px 16px !important;
+    line-height: 1.65 !important;
+}
+
+.ql-editor.ql-blank::before {
+    color: #71717A !important;
+    font-style: normal !important;
+}
+
+.ql-snow .ql-stroke {
+    stroke: #A1A1AA !important;
+}
+
+.ql-snow .ql-fill {
+    fill: #A1A1AA !important;
+}
+
+.ql-snow .ql-picker {
+    color: #A1A1AA !important;
+}
+
+.ql-snow .ql-picker-options {
+    background: #161619 !important;
+    border: 1px solid #323238 !important;
+    border-radius: 4px !important;
+}
+
+.ql-snow .ql-picker-item:hover,
+.ql-snow .ql-picker-item.ql-selected,
+.ql-snow .ql-picker-label:hover,
+.ql-snow .ql-picker-label.ql-active {
+    color: #FF6B00 !important;
+}
+
+.ql-snow button:hover .ql-stroke,
+.ql-snow button.ql-active .ql-stroke,
+.ql-snow .ql-picker-label:hover .ql-stroke,
+.ql-snow .ql-picker-label.ql-active .ql-stroke {
+    stroke: #FF6B00 !important;
+}
+
+.ql-snow button:hover .ql-fill,
+.ql-snow button.ql-active .ql-fill {
+    fill: #FF6B00 !important;
+}
+
+.ql-snow .ql-tooltip {
+    background: #161619 !important;
+    border: 1px solid #323238 !important;
+    color: #F4F4F5 !important;
+    box-shadow: none !important;
+    border-radius: 4px !important;
+}
+
+.ql-snow .ql-tooltip input[type="text"] {
+    background: #0E0E10 !important;
+    border: 1px solid #323238 !important;
+    color: #F4F4F5 !important;
+}
+
+.ql-snow .ql-editor pre.ql-syntax,
+.ql-snow .ql-editor .ql-code-block-container {
+    background: #161619 !important;
+    border: 1px solid #2A2A30 !important;
+    border-radius: 4px !important;
+    color: #E4E4E7 !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 13px !important;
+    padding: 12px 14px !important;
+}
+
+.ql-snow .ql-editor code {
+    background: #1A1A1E !important;
+    border: 1px solid #2A2A30 !important;
+    border-radius: 3px !important;
+    color: #F4F4F5 !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    padding: 1px 5px !important;
+}
+
+.ql-snow .ql-editor blockquote {
+    border-left: 2px solid #FF6B00 !important;
+    color: #A1A1AA !important;
+}
+
+.ql-snow .ql-editor a {
+    color: #FF8533 !important;
 }

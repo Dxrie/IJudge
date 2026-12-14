@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Problem;
+use Illuminate\View\View;
 
 class ProblemController extends Controller
 {
-    public function index()
+    /**
+     * Display the problem list with solve/attempt status for the authenticated user.
+     */
+    public function index(): View
     {
         $problems = Problem::query()
-            ->when(!auth()->user()?->is_admin, fn($q) => $q->where('is_visible', true))
+            ->when(! auth()->user()?->is_admin, fn ($query) => $query->where('is_visible', true))
             ->withCount('submissions')
-            ->orderBy('created_at', 'desc')
+            ->orderBy('id')
             ->get();
 
         $solvedIds = auth()->user()
@@ -31,17 +35,27 @@ class ProblemController extends Controller
         return view('problems.index', compact('problems', 'solvedIds', 'attemptedIds'));
     }
 
-    public function show(Problem $problem)
+    /**
+     * Display the split-pane LeetCode-style workspace for a problem without exposing hidden test cases.
+     */
+    public function show(Problem $problem): View
     {
-        if (!$problem->is_visible && !auth()->user()?->is_admin) {
+        if (! $problem->is_visible && ! auth()->user()?->is_admin) {
             abort(404);
         }
 
-        $problem->load('testCases');
         $submissions = auth()->check()
-            ? $problem->submissions()->where('user_id', auth()->id())->latest()->limit(10)->get()
+            ? $problem->submissions()->where('user_id', auth()->id())->latest()->limit(15)->get()
             : collect();
 
-        return view('problems.show', compact('problem', 'submissions'));
+        $problemList = Problem::query()
+            ->when(! auth()->user()?->is_admin, fn ($query) => $query->where('is_visible', true))
+            ->orderBy('id')
+            ->get(['id', 'title', 'slug', 'difficulty']);
+
+        $problemCodeIndex = $problemList->search(fn (Problem $item): bool => $item->id === $problem->id);
+        $problemCode = $problemCodeIndex !== false ? Problem::letterCode((int) $problemCodeIndex) : 'A';
+
+        return view('problems.show', compact('problem', 'submissions', 'problemCode'));
     }
 }

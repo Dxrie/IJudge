@@ -8,7 +8,10 @@
             <h1 style="margin:0; font-size:24px; font-weight:600; letter-spacing:-0.02em; color:#F4F4F5;">Problems</h1>
             <p style="margin:8px 0 0 0; color:#A1A1AA; font-size:14px;">Create and manage coding challenges.</p>
         </div>
-        <a href="{{ route('admin.problems.create') }}" class="btn-primary">New Problem</a>
+        <div style="display:flex; align-items:center; gap:8px;">
+            <a href="{{ route('admin.users.index') }}" class="btn-secondary">Users</a>
+            <a href="{{ route('admin.problems.create') }}" class="btn-primary">New Problem</a>
+        </div>
     </div>
 
     <div class="panel">

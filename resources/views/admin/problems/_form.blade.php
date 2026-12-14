@@ -49,7 +49,7 @@
                 <div style="display:flex; align-items:flex-end; padding-bottom:10px;">
                     <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer; color:#D4D4D8; font-size:13px;">
                         <input type="checkbox" name="is_visible" value="1" style="width:14px; height:14px; accent-color:#FF6B00;" {{ old('is_visible', $problem->is_visible ?? true) ? 'checked' : '' }}>
-                        <span>Visible to users</span>
+                        <span>Visible to players</span>
                     </label>
                 </div>
             </div>
@@ -60,14 +60,14 @@
         <div class="panel-header">
             <div>
                 <span style="font-size:13px; font-weight:500; color:#F4F4F5;">Problem Description</span>
-                <span style="margin-left:10px; font-size:12px; color:#71717A;">Rich text — supports formatting and code blocks</span>
+                <span style="margin-left:10px; font-size:12px; color:#71717A;">Rich text (Quill) — supports headings, inline code, code blocks, lists, and sample I/O</span>
             </div>
         </div>
         <div class="panel-body">
             <input id="description" type="hidden" name="description" value="{{ old('description', $problem->description ?? '') }}">
-            <trix-editor input="description" class="trix-content" placeholder="Write the problem statement. Include sample input/output, constraints, and explanation here."></trix-editor>
+            <div data-quill-editor data-input-id="description" data-placeholder="Write the problem statement. Include sample test cases, constraints, and examples here using code blocks."></div>
             <p style="margin:10px 0 0 0; font-size:12px; color:#71717A; line-height:1.6;">
-                Tip: Use the code block button for sample input/output. Test cases for judging are configured separately below and are not shown to players.
+                Include sample test cases in the problem description above (using code blocks). Hidden judge test cases below are never shown to players.
             </p>
         </div>
     </div>
@@ -76,7 +76,7 @@
         <div class="panel-header">
             <div>
                 <span style="font-size:13px; font-weight:500; color:#F4F4F5;">Judge Test Cases (Hidden)</span>
-                <span style="margin-left:10px; font-size:12px; color:#71717A;">Used for automatic judging. Not visible to players.</span>
+                <span style="margin-left:10px; font-size:12px; color:#71717A;">Used for C automatic judging only. Never exposed to players.</span>
             </div>
             <button type="button" class="btn-secondary" onclick="addTestCase()" style="padding:6px 10px; font-size:12px;">Add test case</button>
         </div>
@@ -100,7 +100,7 @@
                 </div>
             @empty
                 <div id="no-test-cases" style="padding:20px; text-align:center; color:#71717A; font-size:13px; border:1px dashed #2A2A30; border-radius:6px;">
-                    No test cases yet. Add at least one to enable automatic judging.
+                    No test cases yet. Add at least one to enable automatic C judging.
                 </div>
             @endforelse
         </div>
@@ -111,3 +111,49 @@
         <button type="submit" class="btn-primary">{{ $isEdit ? 'Save Changes' : 'Create Problem' }}</button>
     </div>
 </form>
+
+@push('scripts')
+<script>
+function addTestCase() {
+    const container = document.getElementById('test-cases-container');
+    const empty = document.getElementById('no-test-cases');
+    if (empty) empty.remove();
+    const index = container.querySelectorAll('.test-case-row').length;
+    const html = `
+        <div class="test-case-row" style="border:1px solid #222226; border-radius:6px; background:#0E0E10; overflow:hidden;">
+            <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:#161619; border-bottom:1px solid #222226;">
+                <span style="font-size:12px; color:#A1A1AA; font-family:'JetBrains Mono',monospace;">Case <span class="case-number">${index + 1}</span></span>
+                <button type="button" class="btn-ghost" onclick="removeTestCase(this)" style="padding:4px 8px; font-size:12px; color:#F87171;">Remove</button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:12px;">
+                <div>
+                    <label>Input (stdin)</label>
+                    <textarea name="test_cases[${index}][input]" rows="5" style="font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.6; resize:vertical;"></textarea>
+                </div>
+                <div>
+                    <label>Expected Output (stdout)</label>
+                    <textarea name="test_cases[${index}][expected_output]" rows="5" style="font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.6; resize:vertical;"></textarea>
+                </div>
+            </div>
+        </div>`;
+    container.insertAdjacentHTML('beforeend', html);
+    renumberCases();
+}
+function removeTestCase(btn) {
+    btn.closest('.test-case-row').remove();
+    renumberCases();
+    const container = document.getElementById('test-cases-container');
+    if (container.querySelectorAll('.test-case-row').length === 0) {
+        container.insertAdjacentHTML('beforeend', '<div id="no-test-cases" style="padding:20px; text-align:center; color:#71717A; font-size:13px; border:1px dashed #2A2A30; border-radius:6px;">No test cases yet. Add at least one to enable automatic C judging.</div>');
+    }
+}
+function renumberCases() {
+    document.querySelectorAll('#test-cases-container .test-case-row').forEach((row, i) => {
+        row.querySelector('.case-number').textContent = i + 1;
+        row.querySelectorAll('textarea').forEach((t) => {
+            t.name = t.name.replace(/test_cases\[\d+\]/, `test_cases[${i}]`);
+        });
+    });
+}
+</script>
+@endpush
