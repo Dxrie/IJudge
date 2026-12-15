@@ -33,7 +33,9 @@
         </div>
 
         <p style="margin-top:20px; font-size:12px; color:#71717A; line-height:1.6;">
-            This shi is 100% vibe coded by <b>Dxrie</b>        </p>
+            Don't have an account?
+            <a href="{{ route('register') }}" style="color:#FF8533;">Create one</a>
+        </p>
     </div>
 </div>
 @endsection

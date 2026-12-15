@@ -503,4 +503,21 @@ PY;
             ->assertJsonPath('submission.status', 'AC')
             ->assertJsonPath('submission.language', 'PYTHON');
     }
+
+    public function test_guest_can_register_with_username_email_and_password(): void
+    {
+        $response = $this->post('/register', [
+            'name' => 'newplayer',
+            'email' => 'newplayer@example.com',
+            'password' => 'secret123',
+        ]);
+
+        $response->assertRedirect('/problems');
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', [
+            'name' => 'newplayer',
+            'email' => 'newplayer@example.com',
+            'is_admin' => false,
+        ]);
+    }
 }
