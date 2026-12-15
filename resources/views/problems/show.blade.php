@@ -102,6 +102,8 @@
         background: #0E0E10; border: 1px solid #2A2A30; color: #F4F4F5; border-radius: 4px;
         padding: 4px 8px; font-size: 12px; font-family: 'JetBrains Mono', monospace; outline: none; width: auto;
     }
+    #font-size-range { -webkit-appearance: auto; appearance: auto; background: transparent; border: none; padding: 0; width: 110px; }
+    #font-size-range:focus { box-shadow: none; border-color: transparent; outline: none; }
     .right-split { display: flex; flex-direction: column; min-height: 0; height: 100%; }
     .editor-area { display: flex; flex-direction: column; min-height: 160px; flex: 1 1 62%; }
     .console-area { display: flex; flex-direction: column; min-height: 48px; flex: 0 0 230px; }
@@ -216,12 +218,11 @@
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
-                        <select id="font-size-select" class="select-sm" title="Editor font size" onchange="changeEditorFontSize(this.value)">
-                            <option value="12">12px</option>
-                            <option value="13" selected>13px</option>
-                            <option value="14">14px</option>
-                            <option value="15">15px</option>
-                        </select>
+                        <div id="font-size-control" style="display:inline-flex; align-items:center; gap:8px; padding:4px 8px; border:1px solid #2A2A30; border-radius:4px; background:#0E0E10;">
+                            <span style="font-size:11px; color:#71717A; font-family:'JetBrains Mono',monospace;">Size</span>
+                            <input id="font-size-range" type="range" min="10" max="28" step="1" value="13" oninput="changeEditorFontSize(this.value)" title="Editor font size" style="width:110px; accent-color:#FF6B00; cursor:pointer; margin:0;">
+                            <span id="font-size-value" class="tabular font-mono" style="font-size:11px; color:#A1A1AA; min-width:36px; text-align:right;">13px</span>
+                        </div>
                         <button type="button" id="reset-code-btn" class="btn-ghost" onclick="resetCode()" title="Reset to starter template" style="padding:6px 8px; font-size:12px;">Reset</button>
                     </div>
                 </div>
@@ -368,6 +369,9 @@
     const fallbackEditor = document.getElementById('fallback-editor');
     const languageSelect = document.getElementById('language-select');
     const languageInput = document.getElementById('language-input');
+    const fontSizeStorageKey = 'codejudge_editor_font_size';
+    const savedFontSize = parseInt(localStorage.getItem(fontSizeStorageKey) || '13', 10);
+    const initialFontSize = Number.isFinite(savedFontSize) ? Math.min(28, Math.max(10, savedFontSize)) : 13;
 
     function storageKeyFor(lang) {
         return `codejudge_problem_${problemId}_code_${lang}`;
@@ -434,7 +438,7 @@
                 language: languageConfig[currentLanguage].monaco,
                 theme: 'vs-dark',
                 minimap: { enabled: false },
-                fontSize: 13,
+                fontSize: initialFontSize,
                 fontFamily: 'JetBrains Mono, monospace',
                 fontLigatures: false,
                 lineHeight: 22,
@@ -456,6 +460,8 @@
             editor.onDidChangeModelContent(() => {
                 localStorage.setItem(storageKeyFor(currentLanguage), editor.getValue());
             });
+
+            changeEditorFontSize(document.getElementById('font-size-range').value || initialFontSize);
         }, function () {
             enableFallbackEditor();
         });
@@ -467,15 +473,23 @@
         document.getElementById('monaco-editor').style.display = 'none';
         fallbackEditor.style.display = 'block';
         fallbackEditor.value = getInitialCode(currentLanguage);
+        fallbackEditor.style.fontSize = initialFontSize + 'px';
         fallbackEditor.addEventListener('input', () => {
             localStorage.setItem(storageKeyFor(currentLanguage), fallbackEditor.value);
         });
     }
 
     function changeEditorFontSize(size) {
-        const px = parseInt(size, 10) || 13;
-        if (editor) editor.updateOptions({ fontSize: px });
+        const px = Math.min(28, Math.max(10, parseInt(size, 10) || 13));
+        const lineHeight = Math.round(px * 1.6);
+        if (editor) editor.updateOptions({ fontSize: px, lineHeight: lineHeight });
         fallbackEditor.style.fontSize = px + 'px';
+        fallbackEditor.style.lineHeight = lineHeight + 'px';
+        const range = document.getElementById('font-size-range');
+        const label = document.getElementById('font-size-value');
+        if (range) range.value = String(px);
+        if (label) label.textContent = px + 'px';
+        localStorage.setItem(fontSizeStorageKey, String(px));
     }
 
     function setLanguage(lang) {
@@ -507,12 +521,13 @@
         document.getElementById('editor-wrap').style.display = currentMode === 'editor' ? 'block' : 'none';
         document.getElementById('upload-panel').style.display = currentMode === 'upload' ? 'flex' : 'none';
         document.getElementById('reset-code-btn').style.display = currentMode === 'editor' ? 'inline-flex' : 'none';
-        document.getElementById('font-size-select').style.display = currentMode === 'editor' ? 'block' : 'none';
+        document.getElementById('font-size-control').style.display = currentMode === 'editor' ? 'inline-flex' : 'none';
         if (currentMode === 'editor' && editor) {
             editor.layout();
         }
     }
     setSubmissionMode(currentMode);
+    changeEditorFontSize(initialFontSize);
 
     function handleSelectedFile(file) {
         if (!file) return;
