@@ -180,8 +180,8 @@ class ProblemController extends Controller
         $order = 0;
 
         foreach ($cases as $case) {
-            $input = $case['input'] ?? '';
-            $expected = $case['expected_output'] ?? '';
+            $input = str_replace("\r", '', (string) ($case['input'] ?? ''));
+            $expected = str_replace("\r", '', (string) ($case['expected_output'] ?? ''));
             if (trim($input) === '' && trim($expected) === '') {
                 continue;
             }
