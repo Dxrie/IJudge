@@ -80,7 +80,7 @@ class SubmissionController extends Controller
     }
 
     /**
-     * Run the player's C code against custom stdin (never touches hidden test cases).
+     * Run the player's code against custom stdin (never touches hidden test cases).
      */
     public function run(Request $request, Problem $problem, JudgeService $judge): JsonResponse
     {
@@ -94,21 +94,22 @@ class SubmissionController extends Controller
         if ($code === null) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Please write C code in the editor or upload a .c file.',
+                'message' => 'Please write source code in the editor or upload a source file.',
             ], 422);
         }
 
         $result = $judge->runCustom(
             $code,
             (string) ($validated['custom_input'] ?? ''),
-            (int) $problem->time_limit
+            (int) $problem->time_limit,
+            (string) $validated['language']
         );
 
         return response()->json($result);
     }
 
     /**
-     * Submit and judge a C solution against the problem's hidden test cases.
+     * Submit and judge a solution against the problem's hidden test cases.
      */
     public function store(Request $request, Problem $problem, JudgeService $judge): RedirectResponse|JsonResponse
     {
@@ -122,18 +123,18 @@ class SubmissionController extends Controller
         if ($code === null) {
             if ($request->expectsJson()) {
                 return response()->json([
-                    'message' => 'Please provide C source code or upload a .c file.',
-                    'errors' => ['code' => ['Please provide C source code or upload a .c file.']],
+                    'message' => 'Please provide source code in the editor or upload a source file.',
+                    'errors' => ['code' => ['Please provide source code in the editor or upload a source file.']],
                 ], 422);
             }
 
-            return back()->withErrors(['code' => 'Please provide C source code or upload a .c file.'])->withInput();
+            return back()->withErrors(['code' => 'Please provide source code in the editor or upload a source file.'])->withInput();
         }
 
         $submission = Submission::create([
             'user_id' => $request->user()->id,
             'problem_id' => $problem->id,
-            'language' => 'c',
+            'language' => (string) $validated['language'],
             'code' => $code,
             'status' => 'Pending',
         ]);
@@ -163,14 +164,14 @@ class SubmissionController extends Controller
     }
 
     /**
-     * Validate C-only submission or custom run request payload.
+     * Validate submission or custom run request payload.
      *
      * @return array{language: string, submission_mode?: ?string, code?: ?string, custom_input?: ?string}
      */
     private function validateSourcePayload(Request $request, bool $includeCustomInput = false): array
     {
         $rules = [
-            'language' => ['required', Rule::in(['c'])],
+            'language' => ['required', Rule::in(JudgeService::supportedLanguages())],
             'submission_mode' => ['nullable', Rule::in(['editor', 'upload'])],
             'code' => ['nullable', 'string', 'max:200000'],
             'code_file' => ['nullable', 'file', 'max:2048'],

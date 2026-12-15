@@ -110,30 +110,37 @@ class JudgePlatformTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('C (GCC C11)');
-        $response->assertSee('Upload .c File');
+        $response->assertSee('C++17 (G++)');
+        $response->assertSee('Python 3');
+        $response->assertSee('Upload File');
         $response->assertDontSee('SECRET_HIDDEN_INPUT_88123');
         $response->assertDontSee('SECRET_HIDDEN_OUTPUT_99456');
-        $response->assertDontSee('Python 3');
-        $response->assertDontSee('C++ (GCC)');
     }
 
-    public function test_only_c_language_is_allowed_for_submissions_and_custom_runs(): void
+    public function test_supported_languages_are_accepted_and_unsupported_languages_are_rejected(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
         $player = User::factory()->create(['is_admin' => false]);
 
         $problem = Problem::create([
-            'title' => 'C Only Problem',
-            'slug' => 'c-only-problem',
+            'title' => 'Language Validation Problem',
+            'slug' => 'language-validation-problem',
             'difficulty' => 'easy',
             'time_limit' => 1000,
             'memory_limit' => 256,
             'is_visible' => true,
             'created_by' => $admin->id,
-            'description' => '<p>Add two numbers.</p>',
+            'description' => '<p>Echo.</p>',
         ]);
 
-        foreach (['python', 'cpp', 'javascript'] as $lang) {
+        $problem->testCases()->create([
+            'input' => "hello\n",
+            'expected_output' => "hello\n",
+            'is_sample' => false,
+            'sort_order' => 0,
+        ]);
+
+        foreach (['javascript', 'ruby', 'java'] as $lang) {
             $this->actingAs($player)
                 ->postJson('/problems/'.$problem->slug.'/submit', [
                     'language' => $lang,
@@ -150,6 +157,27 @@ class JudgePlatformTest extends TestCase
                 ->assertStatus(422)
                 ->assertJsonValidationErrors(['language']);
         }
+
+        // Supported languages pass validation (they may compile/run depending on runtime availability).
+        $this->actingAs($player)
+            ->postJson('/problems/'.$problem->slug.'/run', [
+                'language' => 'cpp',
+                'submission_mode' => 'editor',
+                'code' => "#include <iostream>\nint main(){std::cout<<\"hi\\n\";return 0;}\n",
+                'custom_input' => '',
+            ])
+            ->assertOk()
+            ->assertJsonMissingValidationErrors(['language']);
+
+        $this->actingAs($player)
+            ->postJson('/problems/'.$problem->slug.'/run', [
+                'language' => 'python',
+                'submission_mode' => 'editor',
+                'code' => "print('hi')\n",
+                'custom_input' => '',
+            ])
+            ->assertOk()
+            ->assertJsonMissingValidationErrors(['language']);
     }
 
     public function test_player_can_run_custom_c_code_and_submit_via_editor_or_file_upload(): void
@@ -385,5 +413,94 @@ C;
             ->assertRedirect('/submissions');
 
         $this->assertDatabaseMissing('submissions', ['id' => $submission->id]);
+    }
+
+    public function test_player_can_submit_cpp_and_python_solutions(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $player = User::factory()->create(['is_admin' => false]);
+
+        $problem = Problem::create([
+            'title' => 'Sum Three Ways',
+            'slug' => 'sum-three-ways',
+            'difficulty' => 'easy',
+            'time_limit' => 2000,
+            'memory_limit' => 256,
+            'is_visible' => true,
+            'created_by' => $admin->id,
+            'description' => '<p>Sum two integers.</p>',
+        ]);
+
+        $problem->testCases()->create([
+            'input' => "2 3\n",
+            'expected_output' => "5\n",
+            'is_sample' => false,
+            'sort_order' => 0,
+        ]);
+
+        $cpp = <<<'CPP'
+#include <iostream>
+using namespace std;
+int main() {
+    long long a, b;
+    if (cin >> a >> b) cout << (a + b) << "\n";
+    return 0;
+}
+CPP;
+
+        $python = <<<'PY'
+import sys
+data = sys.stdin.read().strip().split()
+if len(data) >= 2:
+    print(int(data[0]) + int(data[1]))
+PY;
+
+        $this->actingAs($player)
+            ->postJson('/problems/'.$problem->slug.'/run', [
+                'language' => 'cpp',
+                'submission_mode' => 'editor',
+                'code' => $cpp,
+                'custom_input' => "10 20\n",
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'status' => 'OK',
+                'stdout' => "30\n",
+            ]);
+
+        $this->actingAs($player)
+            ->postJson('/problems/'.$problem->slug.'/submit', [
+                'language' => 'cpp',
+                'submission_mode' => 'editor',
+                'code' => $cpp,
+            ])
+            ->assertOk()
+            ->assertJsonPath('submission.status', 'AC')
+            ->assertJsonPath('submission.language', 'CPP');
+
+        $this->actingAs($player)
+            ->postJson('/problems/'.$problem->slug.'/run', [
+                'language' => 'python',
+                'submission_mode' => 'editor',
+                'code' => $python,
+                'custom_input' => "7 8\n",
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'status' => 'OK',
+                'stdout' => "15\n",
+            ]);
+
+        $this->actingAs($player)
+            ->postJson('/problems/'.$problem->slug.'/submit', [
+                'language' => 'python',
+                'submission_mode' => 'editor',
+                'code' => $python,
+            ])
+            ->assertOk()
+            ->assertJsonPath('submission.status', 'AC')
+            ->assertJsonPath('submission.language', 'PYTHON');
     }
 }

@@ -187,7 +187,7 @@
 
             <div id="submissions-empty" class="empty-state" style="padding-top:64px; {{ $submissions->isEmpty() ? '' : 'display:none;' }}">
                 <div class="empty-title">No submissions yet</div>
-                <div>Your C submissions for this problem will appear here.</div>
+                <div>Your submissions for this problem will appear here.</div>
             </div>
         </div>
     </div>
@@ -198,16 +198,20 @@
     <div class="pane" style="background:#121214; min-width:0;">
         <form id="submit-form" method="POST" action="{{ route('problems.submit', $problem) }}" enctype="multipart/form-data" class="right-split">
             @csrf
-            <input type="hidden" name="language" value="c">
+            <input type="hidden" name="language" id="language-input" value="{{ old('language', 'c') }}">
             <input type="hidden" name="submission_mode" id="submission-mode-input" value="{{ old('submission_mode', 'editor') }}">
 
             <div class="editor-area" id="editor-area">
                 <div class="editor-header">
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <span class="lang-badge" title="Only C (GCC C11) is allowed">C (GCC C11)</span>
+                        <select id="language-select" class="select-sm" title="Programming language" style="min-width:150px;">
+                            <option value="c">C (GCC C11)</option>
+                            <option value="cpp">C++17 (G++)</option>
+                            <option value="python">Python 3</option>
+                        </select>
                         <div class="mode-switch" role="tablist" aria-label="Code input mode">
                             <button type="button" class="mode-btn active" data-mode="editor" onclick="setSubmissionMode('editor')">Code Editor</button>
-                            <button type="button" class="mode-btn" data-mode="upload" onclick="setSubmissionMode('upload')">Upload .c File</button>
+                            <button type="button" class="mode-btn" data-mode="upload" id="upload-mode-btn" onclick="setSubmissionMode('upload')">Upload File</button>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
@@ -217,7 +221,7 @@
                             <option value="14">14px</option>
                             <option value="15">15px</option>
                         </select>
-                        <button type="button" id="reset-code-btn" class="btn-ghost" onclick="resetCode()" title="Reset to C template" style="padding:6px 8px; font-size:12px;">Reset</button>
+                        <button type="button" id="reset-code-btn" class="btn-ghost" onclick="resetCode()" title="Reset to starter template" style="padding:6px 8px; font-size:12px;">Reset</button>
                     </div>
                 </div>
 
@@ -227,12 +231,12 @@
                     <textarea id="fallback-editor" style="display:none; position:absolute; inset:0; width:100%; height:100%; border:none; border-radius:0; resize:none; padding:14px; font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.6; background:#121214; color:#F4F4F5;"></textarea>
                 </div>
 
-                {{-- Option 2: Upload .c File Directly --}}
+                {{-- Option 2: Upload source file directly --}}
                 <div class="upload-panel" id="upload-panel">
                     <label for="code-file" class="upload-dropzone" id="upload-dropzone" style="margin:0;">
-                        <div style="font-family:'JetBrains Mono',monospace; font-size:13px; color:#FF8533; font-weight:600; margin-bottom:6px;">Drop your .c source file here</div>
-                        <div style="font-size:12px; color:#A1A1AA;">or click to browse from your computer (.c, .h, .txt &mdash; max 2 MB)</div>
-                        <input type="file" name="code_file" id="code-file" accept=".c,.h,.txt" style="display:none;">
+                        <div id="upload-dropzone-title" style="font-family:'JetBrains Mono',monospace; font-size:13px; color:#FF8533; font-weight:600; margin-bottom:6px;">Drop your source file here</div>
+                        <div id="upload-dropzone-subtitle" style="font-size:12px; color:#A1A1AA;">or click to browse from your computer (.c, .cpp, .py, .txt &mdash; max 2 MB)</div>
+                        <input type="file" name="code_file" id="code-file" accept=".c,.h,.cpp,.cc,.cxx,.hpp,.py,.txt" style="display:none;">
                     </label>
 
                     <div id="upload-preview-card" class="panel" style="display:none; flex:1; min-height:0; flex-direction:column;">
@@ -316,22 +320,57 @@
 @push('scripts')
 <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
 <script>
-    const cTemplate = `#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    /* Write your C solution here */\n\n    return 0;\n}\n`;
-    const storageKey = `codejudge_problem_{{ $problem->id }}_code_c`;
+    const languageConfig = {
+        c: {
+            label: 'C (GCC C11)',
+            monaco: 'c',
+            accept: '.c,.h,.txt',
+            uploadLabel: 'Drop your .c source file here',
+            uploadHint: 'or click to browse from your computer (.c, .h, .txt — max 2 MB)',
+            template: `#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    /* Write your C solution here */\n\n    return 0;\n}\n`
+        },
+        cpp: {
+            label: 'C++17 (G++)',
+            monaco: 'cpp',
+            accept: '.cpp,.cc,.cxx,.hpp,.h,.txt',
+            uploadLabel: 'Drop your C++ source file here',
+            uploadHint: 'or click to browse from your computer (.cpp, .cc, .cxx, .h, .txt — max 2 MB)',
+            template: `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(NULL);\n\n    // Write your C++ solution here\n\n    return 0;\n}\n`
+        },
+        python: {
+            label: 'Python 3',
+            monaco: 'python',
+            accept: '.py,.txt',
+            uploadLabel: 'Drop your Python source file here',
+            uploadHint: 'or click to browse from your computer (.py, .txt — max 2 MB)',
+            template: `import sys\n\ndef solve():\n    # Write your Python solution here\n    data = sys.stdin.read().strip()\n    if not data:\n        return\n    # print(data)\n\nif __name__ == "__main__":\n    solve()\n`
+        }
+    };
+
+    const problemId = {{ $problem->id }};
     const initialOldCode = @json(old('code'));
+    const initialOldLanguage = @json(old('language', 'c'));
     const runUrl = @json(route('problems.run', $problem));
     const submitUrl = @json(route('problems.submit', $problem));
     const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
     let editor = null;
     let currentMode = @json(old('submission_mode', 'editor'));
+    let currentLanguage = languageConfig[initialOldLanguage] ? initialOldLanguage : (localStorage.getItem(`codejudge_problem_${problemId}_lang`) || 'c');
+    if (!languageConfig[currentLanguage]) currentLanguage = 'c';
     let uploadedFileText = '';
     const fallbackEditor = document.getElementById('fallback-editor');
+    const languageSelect = document.getElementById('language-select');
+    const languageInput = document.getElementById('language-input');
 
-    function getInitialCode() {
-        if (initialOldCode && initialOldCode.length > 0) return initialOldCode;
-        const saved = localStorage.getItem(storageKey);
-        return saved !== null ? saved : cTemplate;
+    function storageKeyFor(lang) {
+        return `codejudge_problem_${problemId}_code_${lang}`;
+    }
+
+    function getInitialCode(lang) {
+        if (initialOldCode && initialOldCode.length > 0 && lang === initialOldLanguage) return initialOldCode;
+        const saved = localStorage.getItem(storageKeyFor(lang));
+        return saved !== null ? saved : languageConfig[lang].template;
     }
 
     function getEditorValue() {
@@ -345,6 +384,18 @@
         } else {
             fallbackEditor.value = value;
         }
+    }
+
+    function applyLanguageToUi() {
+        const config = languageConfig[currentLanguage];
+        languageInput.value = currentLanguage;
+        languageSelect.value = currentLanguage;
+        document.getElementById('upload-dropzone-title').textContent = config.uploadLabel;
+        document.getElementById('upload-dropzone-subtitle').textContent = config.uploadHint;
+        document.getElementById('code-file').setAttribute('accept', config.accept);
+        document.getElementById('reset-code-btn').title = `Reset to ${config.label} template`;
+        document.getElementById('upload-mode-btn').textContent = 'Upload File';
+        localStorage.setItem(`codejudge_problem_${problemId}_lang`, currentLanguage);
     }
 
     // Add Copy buttons to code blocks in the problem description
@@ -373,8 +424,8 @@
 
         require(['vs/editor/editor.main'], function () {
             editor = monaco.editor.create(document.getElementById('monaco-editor'), {
-                value: getInitialCode(),
-                language: 'c',
+                value: getInitialCode(currentLanguage),
+                language: languageConfig[currentLanguage].monaco,
                 theme: 'vs-dark',
                 minimap: { enabled: false },
                 fontSize: 13,
@@ -397,7 +448,7 @@
             editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Quote, () => runCustomCode());
 
             editor.onDidChangeModelContent(() => {
-                localStorage.setItem(storageKey, editor.getValue());
+                localStorage.setItem(storageKeyFor(currentLanguage), editor.getValue());
             });
         }, function () {
             enableFallbackEditor();
@@ -409,9 +460,9 @@
     function enableFallbackEditor() {
         document.getElementById('monaco-editor').style.display = 'none';
         fallbackEditor.style.display = 'block';
-        fallbackEditor.value = getInitialCode();
+        fallbackEditor.value = getInitialCode(currentLanguage);
         fallbackEditor.addEventListener('input', () => {
-            localStorage.setItem(storageKey, fallbackEditor.value);
+            localStorage.setItem(storageKeyFor(currentLanguage), fallbackEditor.value);
         });
     }
 
@@ -420,6 +471,26 @@
         if (editor) editor.updateOptions({ fontSize: px });
         fallbackEditor.style.fontSize = px + 'px';
     }
+
+    function setLanguage(lang) {
+        if (!languageConfig[lang]) return;
+        const previous = currentLanguage;
+        if (editor) {
+            localStorage.setItem(storageKeyFor(previous), editor.getValue());
+        } else {
+            localStorage.setItem(storageKeyFor(previous), fallbackEditor.value);
+        }
+        currentLanguage = lang;
+        applyLanguageToUi();
+        const nextValue = getInitialCode(currentLanguage);
+        setEditorValue(nextValue);
+        if (editor) {
+            monaco.editor.setModelLanguage(editor.getModel(), languageConfig[currentLanguage].monaco);
+        }
+    }
+
+    languageSelect.addEventListener('change', (e) => setLanguage(e.target.value));
+    applyLanguageToUi();
 
     function setSubmissionMode(mode) {
         currentMode = mode === 'upload' ? 'upload' : 'editor';
@@ -478,21 +549,22 @@
     function loadUploadedIntoEditor() {
         if (!uploadedFileText) return;
         setEditorValue(uploadedFileText);
-        localStorage.setItem(storageKey, uploadedFileText);
+        localStorage.setItem(storageKeyFor(currentLanguage), uploadedFileText);
         setSubmissionMode('editor');
     }
 
     function resetCode() {
-        if (confirm('Reset the C editor to the default starter template?')) {
-            setEditorValue(cTemplate);
-            localStorage.removeItem(storageKey);
+        const label = languageConfig[currentLanguage].label;
+        if (confirm(`Reset the ${label} editor to the default starter template?`)) {
+            setEditorValue(languageConfig[currentLanguage].template);
+            localStorage.removeItem(storageKeyFor(currentLanguage));
         }
     }
 
     function buildFormData(includeCustomInput) {
         const fd = new FormData();
         fd.append('_token', csrfToken);
-        fd.append('language', 'c');
+        fd.append('language', currentLanguage);
         fd.append('submission_mode', currentMode);
         if (currentMode === 'upload' && fileInput.files && fileInput.files[0]) {
             fd.append('code_file', fileInput.files[0]);
@@ -625,7 +697,7 @@
         const banner = document.getElementById('live-verdict-banner');
         switchLeftTab('submissions');
         banner.style.display = 'block';
-        banner.innerHTML = `<div style="display:flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:12px; color:#FF8533;"><span>&#9679;</span><span>Compiling and judging C solution...</span></div>`;
+        banner.innerHTML = `<div style="display:flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:12px; color:#FF8533;"><span>&#9679;</span><span>Compiling and judging ${languageConfig[currentLanguage].label} solution...</span></div>`;
 
         try {
             const resp = await fetch(submitUrl, {

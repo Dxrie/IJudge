@@ -10,18 +10,69 @@ class JudgeService
     private const int MAX_OUTPUT_BYTES = 131072;
 
     /**
-     * Compile and judge a C submission against hidden test cases while recording admin-only debug telemetry.
+     * Supported judge languages and their runtime configuration.
+     *
+     * @return array<string, array{label: string, extension: string, source: string, compile: ?list<string>, run: list<string>|string, find: list<string>, compile_display: string}>
+     */
+    public static function languageConfig(string $language): ?array
+    {
+        return match ($language) {
+            'c' => [
+                'label' => 'C (GCC C11)',
+                'extension' => 'c',
+                'source' => 'main.c',
+                'binary' => 'main.out',
+                'compile' => ['__CC__', '-O2', '-std=c11', '-Wall', '-pipe', '-o', 'main.out', 'main.c', '-lm'],
+                'compile_display' => 'gcc -O2 -std=c11 -Wall -pipe -o main.out main.c -lm',
+                'compiler_names' => ['gcc'],
+                'run' => ['./main.out'],
+            ],
+            'cpp' => [
+                'label' => 'C++17 (G++)',
+                'extension' => 'cpp',
+                'source' => 'main.cpp',
+                'binary' => 'main.out',
+                'compile' => ['__CC__', '-O2', '-std=c++17', '-Wall', '-pipe', '-o', 'main.out', 'main.cpp', '-lm'],
+                'compile_display' => 'g++ -O2 -std=c++17 -Wall -pipe -o main.out main.cpp -lm',
+                'compiler_names' => ['g++'],
+                'run' => ['./main.out'],
+            ],
+            'python' => [
+                'label' => 'Python 3',
+                'extension' => 'py',
+                'source' => 'main.py',
+                'binary' => null,
+                'compile' => ['__CC__', '-m', 'py_compile', 'main.py'],
+                'compile_display' => 'python3 -m py_compile main.py',
+                'compiler_names' => ['python3', 'python'],
+                'run' => ['__CC__', '-u', 'main.py'],
+            ],
+            default => null,
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function supportedLanguages(): array
+    {
+        return ['c', 'cpp', 'python'];
+    }
+
+    /**
+     * Compile and judge a submission against hidden test cases while recording admin-only debug telemetry.
      */
     public function judge(Submission $submission, bool $stopOnFailure = true): void
     {
         $submission->update(['status' => 'Judging']);
         $problem = $submission->problem;
         $testCases = $problem->testCases()->get();
+        $config = self::languageConfig($submission->language);
 
-        if ($submission->language !== 'c') {
+        if (! $config) {
             $submission->update([
                 'status' => 'CE',
-                'error_message' => 'Only C (GCC C11) submissions are allowed.',
+                'error_message' => 'Unsupported language: '.$submission->language.'. Allowed: C, C++, Python.',
                 'debug_results' => [
                     'mode' => $stopOnFailure ? 'fail_fast' : 'full_debug',
                     'compiler' => [
@@ -61,9 +112,9 @@ class JudgeService
         File::ensureDirectoryExists($workDir);
 
         try {
-            $prep = $this->prepareC($submission->code, $workDir);
+            $prep = $this->prepare($submission->language, $submission->code, $workDir);
             $compilerMeta = $prep['compiler'] ?? [
-                'command' => 'gcc -O2 -std=c11 -pipe -o main.out main.c -lm',
+                'command' => $config['compile_display'],
                 'exit_code' => $prep['ok'] ? 0 : 1,
                 'stderr' => $prep['error'] ?? '',
                 'stdout' => '',
@@ -187,24 +238,36 @@ class JudgeService
     }
 
     /**
-     * Compile and execute C code against a player's custom stdin without accessing hidden test cases.
+     * Compile (when needed) and execute code against a player's custom stdin without accessing hidden test cases.
      *
      * @return array{ok: bool, status: string, runtime_ms: int, stdout: string, stderr: string, error: ?string}
      */
-    public function runCustom(string $code, string $stdin, int $timeLimitMs = 1000): array
+    public function runCustom(string $code, string $stdin, int $timeLimitMs = 1000, string $language = 'c'): array
     {
+        $config = self::languageConfig($language);
+        if (! $config) {
+            return [
+                'ok' => false,
+                'status' => 'CE',
+                'runtime_ms' => 0,
+                'stdout' => '',
+                'stderr' => '',
+                'error' => 'Unsupported language: '.$language.'.',
+            ];
+        }
+
         $workDir = storage_path('app/judge/run_'.uniqid('', true));
         File::ensureDirectoryExists($workDir);
 
         try {
-            $prep = $this->prepareC($code, $workDir);
+            $prep = $this->prepare($language, $code, $workDir);
             if (! $prep['ok']) {
                 return [
                     'ok' => false,
                     'status' => 'CE',
                     'runtime_ms' => 0,
                     'stdout' => '',
-                    'stderr' => '',
+                    'stderr' => $this->truncate($prep['compiler']['stderr'] ?? ''),
                     'error' => $this->truncate($prep['error'] ?? 'Compilation failed.'),
                 ];
             }
@@ -249,39 +312,55 @@ class JudgeService
     }
 
     /**
-     * Compile C source code using GCC with C11 standard.
+     * Compile or syntax-check source code for the selected language.
      *
      * @return array{ok: bool, command?: list<string>, error?: string, compiler: array{command: string, exit_code: int, stderr: string, stdout: string}}
      */
-    private function prepareC(string $code, string $workDir): array
+    private function prepare(string $language, string $code, string $workDir): array
     {
-        $src = $workDir.'/main.c';
-        $out = $workDir.'/main.out';
-        file_put_contents($src, $code);
-
-        $compiler = $this->findBinary(['gcc']);
-        $commandDisplay = 'gcc -O2 -std=c11 -Wall -pipe -o main.out main.c -lm';
-
-        if (! $compiler) {
+        $config = self::languageConfig($language);
+        if (! $config) {
             return [
                 'ok' => false,
-                'error' => 'C compiler (gcc) is not available on the server.',
+                'error' => 'Unsupported language: '.$language.'.',
                 'compiler' => [
-                    'command' => $commandDisplay,
-                    'exit_code' => 127,
-                    'stderr' => 'C compiler (gcc) is not available on the server.',
+                    'command' => '',
+                    'exit_code' => 1,
+                    'stderr' => 'Unsupported language: '.$language.'.',
                     'stdout' => '',
                 ],
             ];
         }
 
-        $compile = $this->execCommand(
-            [$compiler, '-O2', '-std=c11', '-Wall', '-pipe', '-o', $out, $src, '-lm'],
-            $workDir,
-            '',
-            10000
+        $sourcePath = $workDir.'/'.$config['source'];
+        file_put_contents($sourcePath, $code);
+
+        $compiler = $this->findBinary($config['compiler_names']);
+        $commandDisplay = $config['compile_display'];
+
+        if (! $compiler) {
+            $label = $config['label'];
+            $names = implode('/', $config['compiler_names']);
+
+            return [
+                'ok' => false,
+                'error' => "{$label} runtime/compiler ({$names}) is not available on the server.",
+                'compiler' => [
+                    'command' => $commandDisplay,
+                    'exit_code' => 127,
+                    'stderr' => "{$label} runtime/compiler ({$names}) is not available on the server.",
+                    'stdout' => '',
+                ],
+            ];
+        }
+
+        // Compile / syntax-check step
+        $compileCommand = array_map(
+            fn (string $part): string => $part === '__CC__' ? $compiler : $part,
+            $config['compile']
         );
 
+        $compile = $this->execCommand($compileCommand, $workDir, '', 10000);
         $compilerMeta = [
             'command' => $commandDisplay,
             'exit_code' => $compile['exit_code'],
@@ -289,7 +368,10 @@ class JudgeService
             'stdout' => $this->truncate($compile['stdout']),
         ];
 
-        if ($compile['exit_code'] !== 0 || ! file_exists($out)) {
+        $binaryPath = $config['binary'] ? $workDir.'/'.$config['binary'] : null;
+        $compileFailed = $compile['exit_code'] !== 0 || ($binaryPath !== null && ! file_exists($binaryPath));
+
+        if ($compileFailed) {
             $error = $compile['stderr'] !== '' ? $compile['stderr'] : ($compile['stdout'] !== '' ? $compile['stdout'] : 'Compilation failed.');
 
             return [
@@ -299,9 +381,24 @@ class JudgeService
             ];
         }
 
+        $runCommand = $config['run'];
+        if (is_string($runCommand)) {
+            $runCommand = [$runCommand];
+        }
+        $runCommand = array_map(function (string $part) use ($compiler, $workDir): string {
+            if ($part === '__CC__') {
+                return $compiler;
+            }
+            if ($part === './main.out') {
+                return $workDir.'/main.out';
+            }
+
+            return $part;
+        }, $runCommand);
+
         return [
             'ok' => true,
-            'command' => [$out],
+            'command' => array_values($runCommand),
             'compiler' => $compilerMeta,
         ];
     }
@@ -325,7 +422,7 @@ class JudgeService
     }
 
     /**
-     * Execute a compiled binary or compiler command with a strict wall-clock timeout and output cap.
+     * Execute a compiled binary or command with a strict wall-clock timeout and output cap.
      *
      * @param  list<string>  $command
      * @return array{stdout: string, stderr: string, exit_code: int, timed_out: bool, runtime_ms: int}

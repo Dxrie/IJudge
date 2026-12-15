@@ -8,14 +8,16 @@ RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
 COPY resources ./resources
 RUN npm run build
 
-# Stage 2: PHP 8.5 FPM + Nginx + GCC (C11 judge)
+# Stage 2: PHP 8.5 FPM + Nginx + compilers/runtimes (C, C++, Python judge)
 FROM php:8.5-fpm-bookworm AS app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     nginx \
     supervisor \
     gcc \
+    g++ \
     libc6-dev \
+    python3 \
     gettext-base \
     git \
     curl \
