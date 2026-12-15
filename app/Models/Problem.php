@@ -10,6 +10,12 @@ class Problem extends Model
 {
     use HasFactory;
 
+    public const string INPUT_MODE_STDIN = 'stdin';
+
+    public const string INPUT_MODE_FILE = 'file';
+
+    public const string INPUT_FILE_NAME = 'testdata.in';
+
     protected $fillable = [
         'title',
         'slug',
@@ -17,6 +23,7 @@ class Problem extends Model
         'time_limit',
         'memory_limit',
         'description',
+        'input_mode',
         'is_visible',
         'created_by',
     ];
@@ -69,6 +76,35 @@ class Problem extends Model
     public function difficultyLabel(): string
     {
         return ucfirst($this->difficulty);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function inputModes(): array
+    {
+        return [self::INPUT_MODE_STDIN, self::INPUT_MODE_FILE];
+    }
+
+    public function usesFileInput(): bool
+    {
+        return $this->input_mode === self::INPUT_MODE_FILE;
+    }
+
+    public function inputSourceLabel(?string $inputMode = null): string
+    {
+        $inputMode ??= $this->input_mode;
+
+        return $inputMode === self::INPUT_MODE_FILE ? self::INPUT_FILE_NAME : 'stdin';
+    }
+
+    public function inputModeLabel(?string $inputMode = null): string
+    {
+        $inputMode ??= $this->input_mode;
+
+        return $inputMode === self::INPUT_MODE_FILE
+            ? 'FILE ('.self::INPUT_FILE_NAME.')'
+            : 'STDIN';
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Problem;
 use App\Models\Submission;
 use Illuminate\Support\Facades\File;
 
@@ -138,6 +139,7 @@ class JudgeService
 
             $maxRuntime = 0;
             $totalCases = $testCases->count();
+            $inputMode = (string) ($problem->input_mode ?? Problem::INPUT_MODE_STDIN);
             $debugCases = [];
             $firstFailureStatus = null;
             $firstFailureMessage = null;
@@ -151,7 +153,8 @@ class JudgeService
                     $prep['command'],
                     $workDir,
                     $rawInput,
-                    (int) $problem->time_limit
+                    (int) $problem->time_limit,
+                    $inputMode
                 );
 
                 $maxRuntime = max($maxRuntime, $result['runtime_ms']);
@@ -184,6 +187,7 @@ class JudgeService
                     'runtime_ms' => $result['runtime_ms'],
                     'exit_code' => $result['exit_code'],
                     'timed_out' => $result['timed_out'],
+                    'input_mode' => $inputMode,
                     'input' => $this->truncate($rawInput),
                     'expected_output' => $this->truncate($rawExpected),
                     'actual_output' => $this->truncate($result['stdout']),
@@ -238,11 +242,11 @@ class JudgeService
     }
 
     /**
-     * Compile (when needed) and execute code against a player's custom stdin without accessing hidden test cases.
+     * Compile (when needed) and execute code against a player's custom input without accessing hidden test cases.
      *
      * @return array{ok: bool, status: string, runtime_ms: int, stdout: string, stderr: string, error: ?string}
      */
-    public function runCustom(string $code, string $stdin, int $timeLimitMs = 1000, string $language = 'c'): array
+    public function runCustom(string $code, string $input, int $timeLimitMs = 1000, string $language = 'c', string $inputMode = Problem::INPUT_MODE_STDIN): array
     {
         $config = self::languageConfig($language);
         if (! $config) {
@@ -272,7 +276,7 @@ class JudgeService
                 ];
             }
 
-            $result = $this->execCommand($prep['command'], $workDir, $stdin, $timeLimitMs);
+            $result = $this->execCommand($prep['command'], $workDir, $input, $timeLimitMs, $inputMode);
 
             if ($result['timed_out']) {
                 return [
@@ -425,10 +429,21 @@ class JudgeService
      * Execute a compiled binary or command with a strict wall-clock timeout and output cap.
      *
      * @param  list<string>  $command
+     * @param  string  $inputMode  stdin or file
      * @return array{stdout: string, stderr: string, exit_code: int, timed_out: bool, runtime_ms: int}
      */
-    private function execCommand(array $command, string $workDir, string $stdin, int $timeoutMs): array
+    private function execCommand(array $command, string $workDir, string $input, int $timeoutMs, string $inputMode = Problem::INPUT_MODE_STDIN): array
     {
+        if ($inputMode === Problem::INPUT_MODE_FILE && file_put_contents($workDir.'/'.Problem::INPUT_FILE_NAME, $input) === false) {
+            return [
+                'stdout' => '',
+                'stderr' => 'Failed to write test input file '.Problem::INPUT_FILE_NAME.'.',
+                'exit_code' => 1,
+                'timed_out' => false,
+                'runtime_ms' => 0,
+            ];
+        }
+
         $descriptors = [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],
@@ -450,7 +465,7 @@ class JudgeService
             ];
         }
 
-        fwrite($pipes[0], $stdin);
+        fwrite($pipes[0], $inputMode === Problem::INPUT_MODE_FILE ? '' : $input);
         fclose($pipes[0]);
         stream_set_blocking($pipes[1], false);
         stream_set_blocking($pipes[2], false);

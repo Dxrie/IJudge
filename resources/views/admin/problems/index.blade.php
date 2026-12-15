@@ -10,6 +10,8 @@
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
             <a href="{{ route('admin.users.index') }}" class="btn-secondary">Users</a>
+            <a href="{{ route('admin.problems.template') }}" class="btn-secondary">Download Template</a>
+            <a href="{{ route('admin.problems.import') }}" class="btn-secondary">Import YAML</a>
             <a href="{{ route('admin.problems.create') }}" class="btn-primary">New Problem</a>
         </div>
     </div>
@@ -22,6 +24,7 @@
                         <th>Title</th>
                         <th style="width:110px;">Difficulty</th>
                         <th style="width:100px;">Visible</th>
+                        <th style="width:150px;">Input</th>
                         <th style="width:120px;">Limits</th>
                         <th style="width:110px; text-align:right;">Submissions</th>
                         <th style="width:180px; text-align:right;">Actions</th>
@@ -45,6 +48,9 @@
                                 @endif
                             </td>
                             <td style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#A1A1AA;">
+                                {{ $problem->inputModeLabel() }}
+                            </td>
+                            <td style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#A1A1AA;">
                                 {{ number_format($problem->time_limit / 1000, 1) }}s / {{ $problem->memory_limit }}MB
                             </td>
                             <td style="text-align:right; font-family:'JetBrains Mono',monospace; color:#A1A1AA; font-variant-numeric:tabular-nums;">
@@ -64,7 +70,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="7">
                                 <div class="empty-state">
                                     <div class="empty-title">No problems created</div>
                                     <div>Create your first challenge to get started.</div>

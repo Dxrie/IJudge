@@ -146,7 +146,7 @@
 
                             <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:12px; padding:12px;">
                                 <div>
-                                    <div style="font-size:11px; color:#71717A; margin-bottom:6px; text-transform:uppercase; font-family:'JetBrains Mono',monospace;">Input (stdin)</div>
+                                    <div style="font-size:11px; color:#71717A; margin-bottom:6px; text-transform:uppercase; font-family:'JetBrains Mono',monospace;">Input ({{ $submission->problem->inputSourceLabel($case['input_mode'] ?? null) }})</div>
                                     <pre style="margin:0; padding:10px; background:#121214; border:1px solid #222226; border-radius:4px; font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.5; color:#D4D4D8; overflow:auto; max-height:180px; white-space:pre-wrap; word-break:break-word;">{{ ($case['input'] ?? '') !== '' ? $case['input'] : '(empty)' }}</pre>
                                 </div>
                                 <div>

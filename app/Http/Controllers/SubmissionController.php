@@ -102,7 +102,8 @@ class SubmissionController extends Controller
             $code,
             (string) ($validated['custom_input'] ?? ''),
             (int) $problem->time_limit,
-            (string) $validated['language']
+            (string) $validated['language'],
+            (string) ($problem->input_mode ?? Problem::INPUT_MODE_STDIN)
         );
 
         return response()->json($result);

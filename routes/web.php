@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ProblemController as AdminProblemController;
+use App\Http\Controllers\Admin\ProblemImportController as AdminProblemImportController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProblemController;
@@ -35,6 +36,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/', fn () => redirect()->route('admin.problems.index'))->name('dashboard');
     Route::get('/problems', [AdminProblemController::class, 'index'])->name('problems.index');
     Route::get('/problems/create', [AdminProblemController::class, 'create'])->name('problems.create');
+    Route::get('/problems/import', [AdminProblemImportController::class, 'showImportForm'])->name('problems.import');
+    Route::post('/problems/import', [AdminProblemImportController::class, 'import'])->name('problems.import.store');
+    Route::get('/problems/template.yml', [AdminProblemImportController::class, 'downloadTemplate'])->name('problems.template');
     Route::post('/problems', [AdminProblemController::class, 'store'])->name('problems.store');
     Route::get('/problems/{problem}/edit', [AdminProblemController::class, 'edit'])->name('problems.edit');
     Route::put('/problems/{problem}', [AdminProblemController::class, 'update'])->name('problems.update');

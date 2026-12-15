@@ -140,6 +140,7 @@
                     <span class="problem-meta-pill" style="color:#FF8533; border-color:rgba(255,107,0,0.35); background:rgba(255,107,0,0.12);">{{ $problemCode }}</span>
                     <span style="color:{{ $problem->difficultyColor() }}; font-size:13px; font-weight:600;">{{ $problem->difficultyLabel() }}</span>
                     <span class="problem-meta-pill">C11 Only</span>
+                    <span class="problem-meta-pill" title="How this problem receives test case input">Input: {{ $problem->inputModeLabel() }}</span>
                 </div>
                 <h1 style="margin:0 0 14px 0; font-size:20px; font-weight:600; letter-spacing:-0.02em; color:#F4F4F5; line-height:1.3;">{{ $problem->title }}</h1>
                 <div style="display:flex; flex-wrap:wrap; gap:8px;">
@@ -269,8 +270,13 @@
                     </div>
 
                     <div id="bottom-tab-testcase" class="console-body">
-                        <label for="custom-input" style="margin-bottom:6px;">Custom Input (stdin) &mdash; copy sample input from the problem description to test locally</label>
+                        <label for="custom-input" style="margin-bottom:6px;">Custom Input ({{ $problem->inputSourceLabel() }}) &mdash; copy sample input from the problem description to test locally</label>
                         <textarea id="custom-input" rows="4" style="min-height:84px; resize:vertical; font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.6;" placeholder="Paste sample input from the problem description here and click Run..."></textarea>
+                        @if($problem->usesFileInput())
+                            <div style="margin-top:7px; font-size:11px; color:#71717A; font-family:'JetBrains Mono',monospace;">
+                                File mode: input is written to <span style="color:#FF8533;">{{ App\Models\Problem::INPUT_FILE_NAME }}</span> in the program directory; stdin stays empty.
+                            </div>
+                        @endif
                     </div>
 
                     <div id="bottom-tab-result" class="console-body" style="display:none;">

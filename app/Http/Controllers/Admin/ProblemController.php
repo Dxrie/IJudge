@@ -4,16 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Problem;
+use App\Services\ProblemDescriptionFormatter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 class ProblemController extends Controller
 {
+    public function __construct(private ProblemDescriptionFormatter $formatter) {}
+
     /**
      * List all problems for administration.
      */
@@ -46,7 +47,8 @@ class ProblemController extends Controller
             'difficulty' => $data['difficulty'],
             'time_limit' => $data['time_limit'],
             'memory_limit' => $data['memory_limit'],
-            'description' => $this->sanitizeDescription($data['description']),
+            'description' => $this->formatter->format($data['description']),
+            'input_mode' => $data['input_mode'] ?? Problem::INPUT_MODE_STDIN,
             'is_visible' => $request->boolean('is_visible'),
             'created_by' => $request->user()->id,
         ]);
@@ -80,7 +82,8 @@ class ProblemController extends Controller
             'difficulty' => $data['difficulty'],
             'time_limit' => $data['time_limit'],
             'memory_limit' => $data['memory_limit'],
-            'description' => $this->sanitizeDescription($data['description']),
+            'description' => $this->formatter->format($data['description']),
+            'input_mode' => $data['input_mode'] ?? Problem::INPUT_MODE_STDIN,
             'is_visible' => $request->boolean('is_visible'),
         ]);
 
@@ -113,35 +116,12 @@ class ProblemController extends Controller
             'time_limit' => ['required', 'integer', 'min:100', 'max:10000'],
             'memory_limit' => ['required', 'integer', 'min:32', 'max:1024'],
             'description' => ['required', 'string'],
+            'input_mode' => ['nullable', Rule::in(Problem::inputModes())],
             'is_visible' => ['nullable'],
             'test_cases' => ['nullable', 'array'],
             'test_cases.*.input' => ['nullable', 'string'],
             'test_cases.*.expected_output' => ['nullable', 'string'],
         ]);
-    }
-
-    /**
-     * Sanitize rich-text HTML created by Quill while preserving headings, code blocks, lists, and links.
-     */
-    private function sanitizeDescription(string $html): string
-    {
-        $config = (new HtmlSanitizerConfig)
-            ->allowSafeElements()
-            ->allowElement('pre', ['class', 'spellcheck'])
-            ->allowElement('code', ['class'])
-            ->allowElement('div', ['class', 'data-language'])
-            ->allowElement('span', ['class'])
-            ->allowElement('a', ['href', 'target', 'rel'])
-            ->allowElement('table')
-            ->allowElement('thead')
-            ->allowElement('tbody')
-            ->allowElement('tr')
-            ->allowElement('th')
-            ->allowElement('td')
-            ->allowRelativeLinks(false)
-            ->allowLinkSchemes(['http', 'https']);
-
-        return (new HtmlSanitizer($config))->sanitize($html);
     }
 
     /**

@@ -1,6 +1,10 @@
 @php
     $isEdit = isset($problem);
     $action = $isEdit ? route('admin.problems.update', $problem) : route('admin.problems.store');
+    $inputMode = old('input_mode', $problem->input_mode ?? App\Models\Problem::INPUT_MODE_STDIN);
+    $inputSourceLabel = $inputMode === App\Models\Problem::INPUT_MODE_FILE
+        ? App\Models\Problem::INPUT_FILE_NAME
+        : 'stdin';
     $testCases = old('test_cases');
     if ($testCases === null) {
         $testCases = $isEdit ? $problem->testCases->map(fn($tc) => ['input' => $tc->input, 'expected_output' => $tc->expected_output])->values()->toArray() : [];
@@ -18,7 +22,7 @@
             <span style="font-size:13px; font-weight:500; color:#F4F4F5;">Problem Details</span>
         </div>
         <div class="panel-body" style="display:flex; flex-direction:column; gap:16px;">
-            <div style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:16px;">
+            <div style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap:16px;">
                 <div>
                     <label for="title">Title</label>
                     <input id="title" type="text" name="title" value="{{ old('title', $problem->title ?? '') }}" required placeholder="e.g. Two Sum">
@@ -26,6 +30,13 @@
                 <div>
                     <label for="slug">Slug (optional)</label>
                     <input id="slug" type="text" name="slug" value="{{ old('slug', $problem->slug ?? '') }}" placeholder="two-sum">
+                </div>
+                <div>
+                    <label for="input_mode">Input Mode</label>
+                    <select id="input_mode" name="input_mode">
+                        <option value="stdin" {{ $inputMode === App\Models\Problem::INPUT_MODE_STDIN ? 'selected' : '' }}>Standard input (stdin)</option>
+                        <option value="file" {{ $inputMode === App\Models\Problem::INPUT_MODE_FILE ? 'selected' : '' }}>File ({{ App\Models\Problem::INPUT_FILE_NAME }})</option>
+                    </select>
                 </div>
             </div>
 
@@ -76,7 +87,7 @@
         <div class="panel-header">
             <div>
                 <span style="font-size:13px; font-weight:500; color:#F4F4F5;">Judge Test Cases (Hidden)</span>
-                <span style="margin-left:10px; font-size:12px; color:#71717A;">Used for C automatic judging only. Never exposed to players.</span>
+                <span style="margin-left:10px; font-size:12px; color:#71717A;">Input follows the Input Mode above (stdin or {{ App\Models\Problem::INPUT_FILE_NAME }}). Never exposed to players.</span>
             </div>
             <button type="button" class="btn-secondary" onclick="addTestCase()" style="padding:6px 10px; font-size:12px;">Add test case</button>
         </div>
@@ -89,7 +100,7 @@
                     </div>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:12px;">
                         <div>
-                            <label>Input (stdin)</label>
+                            <label class="test-input-label">Input ({{ $inputSourceLabel }})</label>
                             <textarea name="test_cases[{{ $i }}][input]" rows="5" style="font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.6; resize:vertical;">{{ $tc['input'] ?? '' }}</textarea>
                         </div>
                         <div>
@@ -114,6 +125,19 @@
 
 @push('scripts')
 <script>
+const inputFileName = @json(App\Models\Problem::INPUT_FILE_NAME);
+
+function updateInputModeLabels() {
+    const inputMode = document.getElementById('input_mode').value;
+    const label = inputMode === 'file' ? `Input (${inputFileName})` : 'Input (stdin)';
+    document.querySelectorAll('.test-input-label').forEach((el) => {
+        el.textContent = label;
+    });
+}
+
+document.getElementById('input_mode').addEventListener('change', updateInputModeLabels);
+updateInputModeLabels();
+
 function addTestCase() {
     const container = document.getElementById('test-cases-container');
     const empty = document.getElementById('no-test-cases');
@@ -127,7 +151,7 @@ function addTestCase() {
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:12px;">
                 <div>
-                    <label>Input (stdin)</label>
+                    <label class="test-input-label">Input (stdin)</label>
                     <textarea name="test_cases[${index}][input]" rows="5" style="font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.6; resize:vertical;"></textarea>
                 </div>
                 <div>
@@ -138,6 +162,7 @@ function addTestCase() {
         </div>`;
     container.insertAdjacentHTML('beforeend', html);
     renumberCases();
+    updateInputModeLabels();
 }
 function removeTestCase(btn) {
     btn.closest('.test-case-row').remove();

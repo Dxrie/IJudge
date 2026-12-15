@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Problem;
 use App\Models\Submission;
 use App\Models\User;
+use App\Services\ProblemImportService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -76,11 +77,208 @@ class JudgePlatformTest extends TestCase
         $problem = Problem::query()->where('slug', 'echo-integer')->firstOrFail();
         $this->assertStringContainsString('<pre><code>42</code></pre>', $problem->description);
         $this->assertStringNotContainsString('<script>', $problem->description);
+        $this->assertSame(Problem::INPUT_MODE_STDIN, $problem->input_mode);
         $this->assertDatabaseHas('test_cases', [
             'problem_id' => $problem->id,
             'input' => '991122',
             'expected_output' => '991122',
         ]);
+    }
+
+    public function test_admin_can_create_file_input_problem_and_player_sees_input_mode(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $player = User::factory()->create(['is_admin' => false]);
+
+        $this->actingAs($admin)->post('/admin/problems', [
+            'title' => 'Read From File',
+            'difficulty' => 'easy',
+            'time_limit' => 1000,
+            'memory_limit' => 256,
+            'is_visible' => '1',
+            'description' => '<p>Read two integers from testdata.in and print their sum.</p>',
+            'input_mode' => 'file',
+            'test_cases' => [
+                ['input' => "10 25\n", 'expected_output' => "35\n"],
+            ],
+        ])->assertRedirect('/admin/problems');
+
+        $problem = Problem::query()->where('slug', 'read-from-file')->firstOrFail();
+        $this->assertSame('file', $problem->input_mode);
+
+        $workspace = $this->actingAs($player)->get('/problems/'.$problem->slug);
+        $workspace->assertOk();
+        $workspace->assertSee('Input: FILE (testdata.in)');
+        $workspace->assertSee('Custom Input (testdata.in)');
+        $workspace->assertDontSee('10 25');
+
+        $fileSolution = <<<'C'
+#include <stdio.h>
+
+int main(void) {
+    FILE *input = fopen("testdata.in", "r");
+    int a, b;
+    if (input && fscanf(input, "%d %d", &a, &b) == 2) {
+        printf("%d\n", a + b);
+    }
+    return 0;
+}
+C;
+
+        $this->actingAs($player)
+            ->postJson('/problems/'.$problem->slug.'/run', [
+                'language' => 'c',
+                'submission_mode' => 'editor',
+                'code' => $fileSolution,
+                'custom_input' => "4 9\n",
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'status' => 'OK',
+                'stdout' => "13\n",
+            ]);
+
+        $stdinSolution = <<<'C'
+#include <stdio.h>
+
+int main(void) {
+    int a, b;
+    if (scanf("%d %d", &a, &b) == 2) {
+        printf("%d\n", a + b);
+    }
+    return 0;
+}
+C;
+
+        $this->actingAs($player)
+            ->postJson('/problems/'.$problem->slug.'/submit', [
+                'language' => 'c',
+                'submission_mode' => 'editor',
+                'code' => $stdinSolution,
+            ])
+            ->assertOk()
+            ->assertJsonPath('submission.status', 'WA');
+
+        $this->actingAs($player)
+            ->postJson('/problems/'.$problem->slug.'/submit', [
+                'language' => 'c',
+                'submission_mode' => 'editor',
+                'code' => $fileSolution,
+            ])
+            ->assertOk()
+            ->assertJsonPath('submission.status', 'AC');
+
+        $adminDebug = $this->actingAs($admin)
+            ->get('/submissions/'.Submission::query()->latest('id')->firstOrFail()->id);
+        $adminDebug->assertOk();
+        $adminDebug->assertSee('Input (testdata.in)');
+    }
+
+    public function test_admin_cannot_set_an_unknown_input_mode(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)->post('/admin/problems', [
+            'title' => 'Invalid Input Mode',
+            'difficulty' => 'easy',
+            'time_limit' => 1000,
+            'memory_limit' => 256,
+            'description' => '<p>Test</p>',
+            'input_mode' => 'socket',
+        ])->assertSessionHasErrors('input_mode');
+
+        $this->assertDatabaseMissing('problems', ['slug' => 'invalid-input-mode']);
+    }
+
+    public function test_admin_can_download_yaml_problem_template(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $response = $this->actingAs($admin)->get(route('admin.problems.template'));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'text/yaml; charset=utf-8');
+        $response->assertHeader('Content-Disposition', 'attachment; filename="problem-template.yml"');
+        $response->assertSee('test_cases:');
+        $response->assertSee('input_mode: stdin');
+
+        $parsed = app(ProblemImportService::class)->parse((string) $response->getContent());
+        $this->assertCount(2, $parsed['test_cases']);
+        $this->assertSame('stdin', $parsed['input_mode']);
+    }
+
+    public function test_admin_can_import_a_markdown_yaml_problem_with_test_cases(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $yaml = <<<'YAML'
+title: "YAML Challenge"
+slug: "yaml-challenge"
+difficulty: medium
+time_limit: 2000
+memory_limit: 512
+is_visible: true
+input_mode: file
+description: |
+  ## Summary
+  Add **two** numbers from `testdata.in`.
+
+  ### Sample
+  ```
+  10 25
+  ```
+
+  <script>alert(1)</script>
+test_cases:
+  - input: "10 25\n"
+    expected_output: "35\n"
+  - input: |
+      3 4
+    expected_output: |
+      7
+YAML;
+
+        $this->actingAs($admin)->post(route('admin.problems.import.store'), [
+            'problem_file' => UploadedFile::fake()->createWithContent('challenge.yml', $yaml),
+        ])->assertRedirect('/admin/problems/yaml-challenge/edit');
+
+        $problem = Problem::query()->where('slug', 'yaml-challenge')->firstOrFail();
+
+        $this->assertSame('file', $problem->input_mode);
+        $this->assertStringContainsString('<h2>Summary</h2>', $problem->description);
+        $this->assertStringContainsString('<strong>two</strong>', $problem->description);
+        $this->assertStringContainsString('<pre><code>10 25</code></pre>', $problem->description);
+        $this->assertStringNotContainsString('<script>', $problem->description);
+        $this->assertSame(2, $problem->testCases()->count());
+        $this->assertDatabaseHas('test_cases', [
+            'problem_id' => $problem->id,
+            'input' => "10 25\n",
+            'expected_output' => "35\n",
+            'sort_order' => 0,
+        ]);
+    }
+
+    public function test_yaml_import_reports_parse_errors_without_creating_a_problem(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)->post(route('admin.problems.import.store'), [
+            'problem_file' => UploadedFile::fake()->createWithContent('broken.yml', "title: [unterminated\n"),
+        ])->assertSessionHasErrors('problem_file');
+
+        $this->assertSame(0, Problem::query()->count());
+    }
+
+    public function test_non_admin_cannot_import_or_download_problem_yaml(): void
+    {
+        $player = User::factory()->create(['is_admin' => false]);
+
+        $this->actingAs($player)->get(route('admin.problems.import'))->assertForbidden();
+        $this->actingAs($player)->get(route('admin.problems.template'))->assertForbidden();
+        $this->actingAs($player)->post(route('admin.problems.import.store'), [
+            'problem_file' => UploadedFile::fake()->createWithContent('challenge.yml', 'title: Test'),
+        ])->assertForbidden();
     }
 
     public function test_problem_workspace_does_not_expose_hidden_test_cases_to_players(): void
@@ -113,6 +311,7 @@ class JudgePlatformTest extends TestCase
         $response->assertSee('C++17 (G++)');
         $response->assertSee('Python 3');
         $response->assertSee('Upload File');
+        $response->assertSee('Input: STDIN');
         $response->assertDontSee('SECRET_HIDDEN_INPUT_88123');
         $response->assertDontSee('SECRET_HIDDEN_OUTPUT_99456');
     }
